@@ -1,6 +1,6 @@
 import { useState } from "react";
-
-import {useAuthContext} from './useAuthContext'
+import { useAuthContext } from './useAuthContext'
+import { API_BASE_URL } from '../config'
 
 export const useLogin = () => {
     const [error, setError] = useState(null);
@@ -11,7 +11,7 @@ export const useLogin = () => {
         setisLoading(true)
         setError(true)
 
-        const response = await fetch('/api/user/login', {
+        const response = await fetch(`${API_BASE_URL}/api/user/login`, {
             method: 'POST',
             headers: {'Content-type': 'application/json'},
             body: JSON.stringify({email, password})

@@ -1,49 +1,49 @@
-// Importing express package
+// Importing packages
 const express = require('express')
 const dotenv = require('dotenv')
 const mongoose = require('mongoose')
+const cors = require('cors')
 
-
-//Routes
+// Routes
 const workoutRoutes = require('./routes/workout')
 const userRoutes = require('./routes/user')
 
-
 dotenv.config()
 
+const PORT = process.env.PORT || 4000;
 
-
-//express app
+// express app
 const app = express()
 
-//middleware
+// middleware
+app.use(cors())
 app.use(express.json())
-app.use((req,res,next)=>{
+app.use((req, res, next) => {
     console.log(req.path, req.method)
     next()
-    
 })
 
-app.use('/api/workouts/',workoutRoutes)
-app.use('/api/user',userRoutes)
-
-//connect to db
-mongoose.connect(process.env.MONGO_URI).then(()=>{
-    //LISTE for request
-
-app.listen(PORT,()=>{
-    console.log(`Server is up and listening : http://localhost:${PORT} & connected to db`);
-    
-})
-})
-.catch((error)=>{console.log(error);
+// routes
+app.get('/', (req, res) => {
+    res.json({ msg: 'Welcome to GYM Buddy API' })
 })
 
-//routes
-app.get('/',(req,res)=>{
-    res.json({msg:'Wecome to our app'})
+app.get('/api/health', (req, res) => {
+    res.status(200).json({ status: 'ok', message: 'Backend is running' })
 })
 
-//port no
-const PORT = process.env.PORT;
+app.use('/api/workouts/', workoutRoutes)
+app.use('/api/user', userRoutes)
+
+// connect to db
+mongoose.connect(process.env.MONGO_URI).then(() => {
+    // LISTEN for request
+    app.listen(PORT, () => {
+        console.log(`Server is up and listening on port ${PORT} & connected to db`);
+    })
+})
+.catch((error) => {
+    console.log(error);
+})
+
 

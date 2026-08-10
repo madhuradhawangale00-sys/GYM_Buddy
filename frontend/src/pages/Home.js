@@ -1,24 +1,19 @@
-// import React, { useEffect, useState } from 'react'
 import React, { useEffect } from 'react'
-
-
 
 //component
 import WorkoutDetails from '../components/WorkoutDetails';
 import WorkoutForm from '../components/WorkoutForm';
 import { useWorkoutsContext } from '../hooks/useWorkoutsContext';
-import {useAuthContext} from '../hooks/useAuthContext'
+import { useAuthContext } from '../hooks/useAuthContext'
+import { API_BASE_URL } from '../config'
 
 const Home = () => {
-  //useState
-  // const [workouts, setWorkout] = useState(null)
-  
   const {workouts, dispatch} = useWorkoutsContext()
   const {user} = useAuthContext()
 
   useEffect(()=>{
      const fetchworkouts = async ()=> {
-       const response = await fetch('/api/workouts/',{
+       const response = await fetch(`${API_BASE_URL}/api/workouts/`,{
         headers: {
           'Authorization':`Bearer ${user.token}`
         }
