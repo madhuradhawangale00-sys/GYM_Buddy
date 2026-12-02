@@ -19,17 +19,20 @@ const userSchema = new Schema({
 
 //static signup method
 userSchema.statics.signup = async function (email, password){
-    const exists = await this.findOne({email})
+    const rawEmail = email ? String(email).trim() : ''
+    const normalizedEmail = rawEmail.toLowerCase()
 
-    if(!email || !password){
+    if(!normalizedEmail || !password){
         throw Error('All fields are mandatory')
     }
-    if(!validator.isEmail(email)){
+    if(!validator.isEmail(normalizedEmail)){
         throw Error("Email is not valid")
     }
     if(!validator.isStrongPassword(password)){
-        throw Error('Password is not strong')
+        throw Error('Password is not strong enough (use 8+ chars with uppercase, lowercase, number, and symbol)')
     }
+
+    const exists = await this.findOne({email: normalizedEmail}) || await this.findOne({email: rawEmail})
 
     if(exists){
         throw Error('Email already exists')
@@ -38,18 +41,21 @@ userSchema.statics.signup = async function (email, password){
     const salt = await bcrypt.genSalt(10);
     const hash = await bcrypt.hash(password, salt)
 
-    const user = await this.create({email, password: hash})
+    const user = await this.create({email: normalizedEmail, password: hash})
     
     return user
 }
 
 //static login method
 userSchema.statics.login = async function (email, password){
-    if(!email || !password){
+    const rawEmail = email ? String(email).trim() : ''
+    const normalizedEmail = rawEmail.toLowerCase()
+
+    if(!normalizedEmail || !password){
         throw Error('All fields are mandatory')
     }
 
-    const user = await this.findOne({email})
+    const user = await this.findOne({email: normalizedEmail}) || await this.findOne({email: rawEmail})
 
     if(!user){
         throw Error('Incorrect Email')

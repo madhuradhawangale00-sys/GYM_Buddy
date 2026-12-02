@@ -6,17 +6,21 @@ const mongoose = require('mongoose')
 const cors = require('cors')
 const rateLimit = require('express-rate-limit')
 
+// Load environment variables before importing routes/config that read process.env
+dotenv.config({ path: path.join(__dirname, '.env') })
+
 // Routes
 const workoutRoutes = require('./routes/workout')
 const userRoutes = require('./routes/user')
 const chatRoutes = require('./routes/chat')
 
-dotenv.config({ path: path.join(__dirname, '.env') })
-
 const PORT = process.env.PORT || 4000;
 
 // express app
 const app = express()
+
+// Trust first proxy (required for Render / reverse proxies & express-rate-limit)
+app.set('trust proxy', 1)
 
 // middleware
 app.use(cors())
@@ -42,9 +46,25 @@ const chatLimiter = rateLimit({
     legacyHeaders: false,
 })
 
-app.use('/api/workouts/', workoutRoutes)
+app.use('/api/workouts', workoutRoutes)
 app.use('/api/user', userRoutes)
 app.use('/api/chat', chatLimiter, chatRoutes)
+
+// JSON 404 handler for unknown API endpoints
+app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'API endpoint not found' })
+})
+
+// Global error handler so clients always receive JSON
+app.use((err, req, res, next) => {
+    console.error('Unhandled server error:', err)
+    res.status(err.status || 500).json({ error: err.message || 'Internal server error' })
+})
+
+if (!process.env.MONGO_URI || !process.env.SECRET) {
+    console.error('Missing required environment variables: MONGO_URI and SECRET must be set.')
+    process.exit(1)
+}
 
 // connect to db
 mongoose.connect(process.env.MONGO_URI).then(() => {
@@ -54,7 +74,8 @@ mongoose.connect(process.env.MONGO_URI).then(() => {
     })
 })
 .catch((error) => {
-    console.log(error);
+    console.error('Database connection failed:', error);
+    process.exit(1);
 })
 
 

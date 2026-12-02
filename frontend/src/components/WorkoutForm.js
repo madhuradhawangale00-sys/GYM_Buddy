@@ -1,47 +1,59 @@
 import React, { useState } from 'react'
 import { useWorkoutsContext } from '../hooks/useWorkoutsContext'
 import { useAuthContext } from '../hooks/useAuthContext'
+import { useLogout } from '../hooks/useLogout'
 import { API_BASE_URL } from '../config'
+import { parseJsonResponse } from '../utils/api'
 
 const WorkoutForm = () => {
     
     const { dispatch } = useWorkoutsContext()
     const {user} = useAuthContext()
+    const {logout} = useLogout()
     const [title, setTitle] = useState('')
     const [load, setLoad] = useState('')
     const [reps, setReps] = useState('')
     const [error, setError] = useState(null)
     const [emptyFields, setEmptyFields] = useState([])
+    const [isSubmitting, setIsSubmitting] = useState(false)
 
     const handleSubmit = async (e) => {
 
         e.preventDefault()
 
         if(!user){
-            setError('user must be logged in')
+            setError('User must be logged in')
             return
         }
 
-        const workout = { title, load, reps }
+        setIsSubmitting(true)
+        setError(null)
 
-        const response = await fetch(`${API_BASE_URL}/api/workouts`, {
-            method: 'POST',
-            body: JSON.stringify(workout),
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization':`Bearer ${user.token}`
+        const workout = { title: title.trim(), load, reps }
 
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/workouts`, {
+                method: 'POST',
+                body: JSON.stringify(workout),
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization':`Bearer ${user.token}`
+
+                }
+            })
+
+            if (response.status === 401) {
+                logout()
+                return
             }
-        })
 
-        const json = await response.json()
+            const json = await parseJsonResponse(response)
 
-        if (!response.ok) {
-            setError(json.error)
-            setEmptyFields(json.emptyFields || [])
-        }
-
-        if (response.ok) {
+            if (!response.ok) {
+                setError(json.error || 'Failed to add workout.')
+                setEmptyFields(json.emptyFields || [])
+                return
+            }
 
             setError(null)
             setTitle('')
@@ -49,12 +61,14 @@ const WorkoutForm = () => {
             setReps('')
             setEmptyFields([])
 
-            console.log('New Workout Added:', json)
-
             dispatch({
                 type: 'CREATE_WORKOUT',
                 payload: json
             })
+        } catch (err) {
+            setError(err.message || 'Unable to connect to the server.')
+        } finally {
+            setIsSubmitting(false)
         }
     }
 
@@ -76,6 +90,8 @@ const WorkoutForm = () => {
 
             <input
                 type='number'
+                min='0'
+                step='any'
                 value={load}
                 onChange={(e) => setLoad(e.target.value)}
                 className={emptyFields.includes('load') ? 'error':''}
@@ -85,12 +101,15 @@ const WorkoutForm = () => {
 
             <input
                 type='number'
+                min='1'
                 value={reps}
                 onChange={(e) => setReps(e.target.value)}
                 className={emptyFields.includes('reps') ? 'error':''}
             />
 
-            <button>Add Workout</button>
+            <button disabled={isSubmitting}>
+                {isSubmitting ? 'Adding...' : 'Add Workout'}
+            </button>
 
             {error && <div className='error'>{error}</div>}
 

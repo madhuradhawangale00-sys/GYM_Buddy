@@ -135,17 +135,27 @@ const getChatHistory = async (req, res) => {
       userId ? { userId } : { visitorId }
     ).sort({ createdAt: -1 });
 
+    const { count: workoutCount } = await buildWorkoutSummary(userId);
+
     if (!conversation) {
-      return res.status(404).json({ error: 'No active chat session found.' });
+      return res.status(200).json({
+        active: false,
+        conversationId: '',
+        visitorId,
+        name: '',
+        fitnessLevel: 'Intermediate',
+        goal: '',
+        workoutCount,
+        messages: [],
+      });
     }
 
     const messages = await ChatMessage.find({
       conversationId: conversation._id,
-    }).sort({ createdAt: 1 });
-
-    const { count: workoutCount } = await buildWorkoutSummary(userId);
+    }).sort({ createdAt: 1, _id: 1 });
 
     return res.status(200).json({
+      active: true,
       conversationId: conversation._id,
       visitorId: conversation.visitorId,
       name: conversation.name,
@@ -190,7 +200,7 @@ const sendChatMessage = async (req, res) => {
     }
 
     const recentMessages = await ChatMessage.find({ conversationId })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .limit(20);
 
     const formattedHistory = recentMessages.reverse().map((msg) => ({
@@ -199,12 +209,6 @@ const sendChatMessage = async (req, res) => {
     }));
 
     const userMsgText = message.trim();
-    await ChatMessage.create({
-      conversationId,
-      sender: 'user',
-      text: userMsgText,
-    });
-
     const { summary: workoutSummary } = await buildWorkoutSummary(userId);
     const userContext = [
       `User Name: ${conversation.name}`,
@@ -219,29 +223,40 @@ const sendChatMessage = async (req, res) => {
       { role: 'user', content: userMsgText },
     ];
 
-    let aiReplyText = '';
     const groq = getGroqClient();
-
-    if (groq) {
-      try {
-        const completion = await groq.chat.completions.create({
-          model: GROQ_MODEL,
-          messages: promptMessages,
-          max_tokens: 1024,
-          temperature: 0.7,
-        });
-        aiReplyText =
-          completion.choices[0]?.message?.content ||
-          "I couldn't generate a response right now. Please try again.";
-      } catch (err) {
-        console.error('Groq API error:', err);
-        aiReplyText =
-          "I'm having trouble reaching the AI coach right now. Please try again in a moment.";
-      }
-    } else {
-      aiReplyText =
-        'The AI coach is not configured yet (`GROQ_API_KEY` is missing on the server). Once `GROQ_API_KEY` is added to the backend environment, I can give personalized workout coaching!';
+    if (!groq) {
+      return res.status(503).json({
+        error:
+          'The AI coach is not configured yet (GROQ_API_KEY is missing on the server). Add GROQ_API_KEY to your backend environment variables to enable personalized coaching.',
+      });
     }
+
+    let aiReplyText = '';
+    try {
+      const completion = await groq.chat.completions.create({
+        model: process.env.GROQ_MODEL || GROQ_MODEL,
+        messages: promptMessages,
+        max_tokens: 1024,
+        temperature: 0.7,
+      });
+      aiReplyText = completion.choices[0]?.message?.content?.trim() || '';
+      if (!aiReplyText) {
+        return res.status(502).json({
+          error: "I couldn't generate a response right now. Please try again.",
+        });
+      }
+    } catch (err) {
+      console.error('Groq API error:', err);
+      return res.status(502).json({
+        error: "I'm having trouble reaching the AI coach right now. Please try again in a moment.",
+      });
+    }
+
+    await ChatMessage.create({
+      conversationId,
+      sender: 'user',
+      text: userMsgText,
+    });
 
     const aiMessage = await ChatMessage.create({
       conversationId,

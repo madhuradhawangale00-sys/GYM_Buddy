@@ -1,4 +1,4 @@
-import { createContext, useReducer, useEffect } from "react";
+import { createContext, useReducer } from "react";
 
 export const AuthContext = createContext();
 
@@ -13,21 +13,40 @@ export const authReducer = (state, action) => {
     }
 };
 
-export const AuthContextProvider = ({ children }) => {
-    const [state, dispatch] = useReducer(authReducer, {
-        user: null
-    });
-
-    useEffect(( )=> {
-        const user = JSON.parse(localStorage.getItem('user'))
-
-        if(user){
-            dispatch({type: 'LOGIN', payload: user})
+const isTokenExpired = (token) => {
+    if (!token || typeof token !== 'string') return true;
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    try {
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(base64));
+        if (payload.exp && payload.exp * 1000 <= Date.now()) {
+            return true;
         }
+        return false;
+    } catch {
+        return true;
+    }
+};
 
-    },[])
+const loadStoredUser = () => {
+    try {
+        const raw = localStorage.getItem('user');
+        if (!raw) return { user: null };
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.token || isTokenExpired(parsed.token)) {
+            localStorage.removeItem('user');
+            return { user: null };
+        }
+        return { user: parsed };
+    } catch {
+        localStorage.removeItem('user');
+        return { user: null };
+    }
+};
 
-    console.log('AuthContext State:', state);
+export const AuthContextProvider = ({ children }) => {
+    const [state, dispatch] = useReducer(authReducer, undefined, loadStoredUser);
 
     return (
         <AuthContext.Provider value={{ ...state, dispatch }}>

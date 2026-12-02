@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuthContext } from '../hooks/useAuthContext';
+import { useWorkoutsContext } from '../hooks/useWorkoutsContext';
 import { API_BASE_URL } from '../config';
+import { parseJsonResponse } from '../utils/api';
 import './GymChatbot.css';
 
 const VISITOR_STORAGE_KEY = 'gym_buddy_chat_visitor_id';
@@ -47,6 +49,7 @@ const formatMarkdown = (text) => {
 
 const GymChatbot = () => {
   const { user } = useAuthContext();
+  const { workouts } = useWorkoutsContext();
 
   const [isOpen, setIsOpen] = useState(false);
   const [conversationId, setConversationId] = useState('');
@@ -98,12 +101,17 @@ const GymChatbot = () => {
         return;
       }
 
-      const data = await res.json();
-      if (res.ok) {
+      const data = await parseJsonResponse(res);
+      if (res.ok && data.conversationId) {
         setConversationId(data.conversationId || '');
         setProfileName(data.name || '');
         setWorkoutCount(data.workoutCount || 0);
         setMessages(data.messages || []);
+      } else if (res.ok) {
+        setConversationId('');
+        setMessages([]);
+        setProfileName('');
+        setWorkoutCount(data.workoutCount || 0);
       }
     } catch (err) {
       console.error('Failed to load gym chat history:', err);
@@ -122,6 +130,15 @@ const GymChatbot = () => {
     }
     loadHistory();
   }, [user, loadHistory]);
+
+  // Keep workout count badge synced with dashboard workouts when logged in
+  useEffect(() => {
+    if (user && Array.isArray(workouts)) {
+      setWorkoutCount(workouts.length);
+    } else if (!user) {
+      setWorkoutCount(0);
+    }
+  }, [user, workouts]);
 
   useEffect(() => {
     if (isOpen) {
@@ -159,7 +176,7 @@ const GymChatbot = () => {
         }),
       });
 
-      const data = await res.json();
+      const data = await parseJsonResponse(res);
       if (res.ok) {
         setConversationId(data.conversationId);
         setProfileName(data.name);
@@ -169,7 +186,7 @@ const GymChatbot = () => {
         setError(data.error || 'Could not start coaching session.');
       }
     } catch (err) {
-      setError('Network error while connecting to AI Coach.');
+      setError(err.message || 'Network error while connecting to AI Coach.');
     } finally {
       setOnboardLoading(false);
     }
@@ -199,7 +216,7 @@ const GymChatbot = () => {
         }),
       });
 
-      const data = await res.json();
+      const data = await parseJsonResponse(res);
       if (res.ok) {
         setMessages((prev) => [
           ...prev,

@@ -38,8 +38,17 @@ header a{
 
 .home{
   display: grid;
-  grid-template-columns: 5fr 1fr;
-  gap: 100px;
+  grid-template-columns: 3fr 1fr;
+  gap: 48px;
+  align-items: start;
+}
+
+.status-message{
+  color: #555;
+  background: #fff;
+  padding: 16px 20px;
+  border-radius: 4px;
+  box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.08);
 }
 
 .workout-details{
@@ -79,13 +88,19 @@ label, input{
 }
 
 input{
-  padding: 5px;
+  padding: 10px;
   margin-top: 10px;
   margin-bottom: 20px;
-  width: 100px;
+  width: 100%;
   border: 1px solid #ddd;
   border-radius: 4px;
-  box-sizing:content-box;
+  box-sizing: border-box;
+  font-family: "Poppins", sans-serif;
+}
+
+form button:disabled{
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 form button{
@@ -138,4 +153,11 @@ form.signup, form.login{
   background-color: #fff;
   border-radius: 3px;
   padding: 25px;
+}
+
+@media (max-width: 768px){
+  .home{
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
 }
