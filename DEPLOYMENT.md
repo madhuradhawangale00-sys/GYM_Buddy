@@ -20,6 +20,7 @@ This repository is structured as a MERN application with:
    - `PORT`: `4000` (or leave default, Render sets this automatically)
    - `MONGO_URI`: `your_mongodb_connection_string`
    - `SECRET`: `your_jwt_secret_key`
+   - `GROQ_API_KEY`: `your_groq_api_key` (required for the Workout Buddy AI Coach chatbot)
 5. Click **Create Web Service**.
 6. Copy your deployed Render backend URL (e.g. `https://gym-buddy-backend.onrender.com`).
 

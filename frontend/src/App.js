@@ -3,6 +3,7 @@ import {BrowserRouter, Route, Routes ,Navigate} from 'react-router-dom'
 //pages & components import
 import Home from './pages/Home';
 import Navbar from './components/Navbar';
+import GymChatbot from './components/GymChatbot';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import { useAuthContext } from './hooks/useAuthContext';
@@ -26,6 +27,7 @@ function App() {
              element={!user? <Signup/> : <Navigate to="/"/>}/>
            </Routes>
       </div>
+      <GymChatbot />
       </BrowserRouter>
       
     </div>
